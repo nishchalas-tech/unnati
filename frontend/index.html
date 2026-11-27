@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0F3B33" />
+    <title>UNNATI — Collective Production. Transparent Earnings.</title>
+    <meta name="description" content="UNNATI is an agentic production and payment orchestration system for women's Self-Help Groups: quote-first costing, explainable allocation, recovery, quality traceability and audible earnings." />
+    <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <!-- Boot guard: if the app bundle cannot start (stale cache, failed chunk, JS error)
+         the user still gets a readable screen and a one-tap recovery instead of a blank page. -->
+    <div id="boot-error" hidden style="position:fixed;inset:0;display:none;place-items:center;background:#FBF9F4;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;padding:24px;z-index:9999">
+      <div style="max-width:520px;background:#fff;border:1px solid #E4E0D6;border-radius:16px;padding:24px;box-shadow:0 12px 32px rgba(11,43,37,.12)">
+        <div style="font-size:11px;letter-spacing:.14em;font-weight:700;color:#C98A2B">UNNATI · RECOVERY</div>
+        <h1 style="margin:8px 0 6px;font-size:22px;color:#0B2B25">The app could not start</h1>
+        <p style="margin:0 0 6px;font-size:14px;line-height:1.55;color:#4A5A55">
+          This device is holding an outdated copy of the app. Clearing it restores the current
+          version. Your data lives on the server, so nothing is lost.
+        </p>
+        <p id="boot-detail" style="margin:0 0 16px;font-family:ui-monospace,monospace;font-size:11.5px;color:#8A8578;word-break:break-word"></p>
+        <button id="boot-recover" style="width:100%;padding:12px 16px;font-size:14px;font-weight:600;color:#fff;background:#123F36;border:0;border-radius:10px;cursor:pointer">
+          Clear cache &amp; reload
+        </button>
+        <button id="boot-retry" style="width:100%;margin-top:8px;padding:11px 16px;font-size:14px;font-weight:600;color:#123F36;background:#fff;border:1px solid #CFC9B8;border-radius:10px;cursor:pointer">
+          Just reload
+        </button>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var shown = false;
+        function show(reason) {
+          if (shown || window.__unnatiBooted) return;
+          shown = true;
+          var box = document.getElementById('boot-error');
+          var detail = document.getElementById('boot-detail');
+          if (detail && reason) detail.textContent = String(reason).slice(0, 200);
+          if (box) {
+            box.hidden = false;
+            box.style.display = 'grid';
+          }
+        }
+        window.__unnatiBootFail = show;
+
+        // a chunk that 404s (typical after a rebuild) fires an error on the script tag
+        window.addEventListener(
+          'error',
+          function (e) {
+            var t = e.target;
+            if (t && t.tagName === 'SCRIPT') show('Could not load ' + (t.src || 'app script'));
+            else if (e.message) show(e.message);
+          },
+          true,
+        );
+        window.addEventListener('unhandledrejection', function (e) {
+          var m = e && e.reason && (e.reason.message || e.reason);
+          if (m && /dynamically imported module|Importing a module script failed|Failed to fetch/i.test(String(m))) show(m);
+        });
+        setTimeout(function () {
+          show('Startup timed out.');
+        }, 9000);
+
+        function recover() {
+          var done = function () {
+            try {
+              localStorage.removeItem('unnati.token');
+              localStorage.removeItem('unnati.member');
+            } catch (e) {}
+            location.replace('/login?fresh=' + Date.now());
+          };
+          try {
+            if (window.caches && caches.keys) {
+              caches
+                .keys()
+                .then(function (keys) {
+                  return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+                })
+                .then(function () {
+                  if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+                    return navigator.serviceWorker.getRegistrations().then(function (rs) {
+                      return Promise.all(rs.map(function (r) { return r.unregister(); }));
+                    });
+                  }
+                })
+                .then(done, done);
+              return;
+            }
+          } catch (e) {}
+          done();
+        }
+        var btn = document.getElementById('boot-recover');
+        if (btn) btn.addEventListener('click', recover);
+        var retry = document.getElementById('boot-retry');
+        if (retry) retry.addEventListener('click', function () { location.reload(); });
+      })();
+    </script>
+
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
